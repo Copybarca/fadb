@@ -19,6 +19,7 @@
     h2 { margin: 0; font-size: 14px; }
     hr { margin: 14px 0; border: 0; border-top: 1px solid GrayText; }
     button { font: inherit; padding: 7px 10px; text-align: left; }
+    .history { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     #pick { font-weight: 600; }
     #page, li { overflow-wrap: anywhere; }
     #page, #status, #empty { margin: 0; }
@@ -40,6 +41,10 @@
     <h1>Скрытие блоков</h1>
     <p id="page"></p>
     <button id="pick" type="button" disabled>Выбрать блок на странице</button>
+    <div class="history">
+      <button id="undo" type="button" disabled>Шаг назад</button>
+      <button id="redo" type="button" disabled>Шаг вперёд</button>
+    </div>
   </header>
   <hr>
   <section aria-labelledby="rules-title">
@@ -65,6 +70,7 @@
   </section>
   <p id="status" role="status"></p>
   <script src="rule-address.js"></script>
+  <script src="rule-history.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

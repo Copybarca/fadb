@@ -1,4 +1,4 @@
-if (typeof importScripts === 'function') importScripts('rule-address.js');
+if (typeof importScripts === 'function') importScripts('rule-address.js', 'rule-history.js');
 
 (() => {
   const { runtime, tabs, storage } = globalThis.browser ?? globalThis.chrome;
@@ -54,10 +54,23 @@ if (typeof importScripts === 'function') importScripts('rule-address.js');
     return { page, id: picker?.page === page ? picker.id : null };
   }
 
+  async function readHistory(page) {
+    const rulesKey = addresses.pagePrefix + page;
+    const historyKey = addresses.historyPrefix + page;
+    const stored = await storage.local.get([rulesKey, historyKey]);
+    const history = new globalThis.RuleHistory(stored[rulesKey], stored[historyKey]);
+    return { rulesKey, historyKey, history };
+  }
+
+  async function writeHistory({ rulesKey, historyKey, history }) {
+    const snapshot = history.snapshot();
+    await storage.local.set({ [rulesKey]: snapshot.rules, [historyKey]: snapshot });
+  }
+
   async function saveRule(page, rule) {
-    const key = addresses.pagePrefix + page;
-    const stored = await storage.local.get(key);
-    const rules = stored[key] ?? [];
+    const state = await readHistory(page);
+    const { history } = state;
+    const rules = history.rules;
     const index = rules.findIndex(item => typeof rule.text === 'string'
       ? typeof item.text === 'string' && addresses.text(item.text) === addresses.text(rule.text)
       : JSON.stringify(item) === JSON.stringify(rule)
@@ -66,7 +79,24 @@ if (typeof importScripts === 'function') importScripts('rule-address.js');
     if (index === -1) rules.push(rule);
     else if (JSON.stringify(rules[index]) === JSON.stringify(rule)) return;
     else rules[index] = rule;
-    await storage.local.set({ [key]: rules });
+    history.record(rules);
+    await writeHistory(state);
+  }
+
+  async function pageFromTab(message) {
+    const tab = await tabs.get(message.tabId);
+    const page = addresses.page(tab.url);
+    return page === message.page ? page : null;
+  }
+
+  async function moveHistory(message, direction) {
+    const page = await pageFromTab(message);
+    if (!page) return { error: 'Адрес страницы изменился. Откройте окно расширения снова.' };
+
+    const state = await readHistory(page);
+    if (!state.history[direction]()) return { changed: false };
+    await writeHistory(state);
+    return { changed: true };
   }
 
   async function saveTextRule(message) {
@@ -76,9 +106,8 @@ if (typeof importScripts === 'function') importScripts('rule-address.js');
       return { error: 'Введите текст и целую глубину от нуля.' };
     }
 
-    const tab = await tabs.get(message.tabId);
-    const page = addresses.page(tab.url);
-    if (!page || page !== message.page) {
+    const page = await pageFromTab(message);
+    if (!page) {
       return { error: 'Адрес страницы изменился. Откройте окно расширения снова.' };
     }
 
@@ -135,6 +164,12 @@ if (typeof importScripts === 'function') importScripts('rule-address.js');
         break;
       case 'cancel-picker':
         operation = serialize(() => cancelPicker(message.id, sender.tab?.id));
+        break;
+      case 'undo-rule':
+        operation = serialize(() => moveHistory(message, 'undo'));
+        break;
+      case 'redo-rule':
+        operation = serialize(() => moveHistory(message, 'redo'));
         break;
       case 'reset-rules':
         operation = serialize(resetRules);

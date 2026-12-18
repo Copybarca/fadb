@@ -1,5 +1,6 @@
 globalThis.ruleAddress = {
   pagePrefix: 'ad-page:',
+  historyPrefix: 'ad-history:',
   legacyPrefix: 'ad-rule:',
 
   page(url) {
@@ -14,6 +15,7 @@ globalThis.ruleAddress = {
   },
 
   isRuleKey(key) {
-    return key.startsWith(this.pagePrefix) || key.startsWith(this.legacyPrefix);
+    return key.startsWith(this.pagePrefix) || key.startsWith(this.historyPrefix) ||
+      key.startsWith(this.legacyPrefix);
   }
 };

@@ -4,6 +4,8 @@
   const page = document.querySelector('#page');
   const pick = document.querySelector('#pick');
   const reset = document.querySelector('#reset');
+  const undo = document.querySelector('#undo');
+  const redo = document.querySelector('#redo');
   const list = document.querySelector('#rules');
   const empty = document.querySelector('#empty');
   const status = document.querySelector('#status');
@@ -13,9 +15,19 @@
   const depthInput = document.querySelector('#rule-depth');
   let currentPage;
   let tabId;
-  let count = 0;
+  let hasSavedRules = false;
+  let canUndo = false;
+  let canRedo = false;
   let busy = false;
   let revision = 0;
+
+  function updateButtons() {
+    const unavailable = busy || !Number.isInteger(tabId);
+    pick.disabled = textControls.disabled = unavailable;
+    undo.disabled = unavailable || !canUndo;
+    redo.disabled = unavailable || !canRedo;
+    reset.disabled = busy || !hasSavedRules;
+  }
 
   async function loadRules() {
     const currentRevision = ++revision;
@@ -47,14 +59,20 @@
       line.title = item.selector || item.tags?.join(' > ') || 'Глубина ' + item.depth;
       return line;
     }));
-    count = entries.length;
-    empty.hidden = count > 0;
-    reset.disabled = busy || count === 0;
+    const history = new globalThis.RuleHistory(
+      stored[addresses.pagePrefix + currentPage],
+      stored[addresses.historyPrefix + currentPage]
+    );
+    canUndo = history.canUndo;
+    canRedo = history.canRedo;
+    hasSavedRules = Object.keys(stored).some(key => addresses.isRuleKey(key));
+    empty.hidden = entries.length > 0;
+    updateButtons();
   }
 
   async function run(operation) {
     busy = true;
-    pick.disabled = reset.disabled = textControls.disabled = true;
+    updateButtons();
     status.textContent = '';
     try {
       await operation();
@@ -62,8 +80,7 @@
       status.textContent = error.message;
     } finally {
       busy = false;
-      pick.disabled = textControls.disabled = !Number.isInteger(tabId);
-      reset.disabled = count === 0;
+      updateButtons();
     }
   }
 
@@ -88,6 +105,18 @@
       status.textContent = 'Правило для текущей страницы сохранено.';
     });
   });
+
+  function moveHistory(type, success, emptyMessage) {
+    return run(async () => {
+      const result = await runtime.sendMessage({ type, tabId, page: currentPage });
+      await loadRules();
+      if (!result?.changed) throw Error(result?.error || emptyMessage);
+      status.textContent = success;
+    });
+  }
+
+  undo.addEventListener('click', () => moveHistory('undo-rule', 'Действие отменено.', 'Нет шага назад.'));
+  redo.addEventListener('click', () => moveHistory('redo-rule', 'Действие восстановлено.', 'Нет шага вперёд.'));
 
   reset.addEventListener('click', () => run(async () => {
     const result = await runtime.sendMessage({ type: 'reset-rules' });
