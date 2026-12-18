@@ -1,107 +1,112 @@
 (() => {
-  const { storage, tabs } = globalThis.browser ?? globalThis.chrome;
-  const form = document.querySelector('form');
-  const controls = form.querySelector('fieldset');
-  const domain = document.querySelector('#domain');
-  const selector = document.querySelector('#selector');
-  const depth = document.querySelector('#depth');
-  const reset = document.querySelector('#reset');
-  const status = document.querySelector('#status');
+  const { runtime, storage, tabs } = globalThis.browser ?? globalThis.chrome;
+  const addresses = globalThis.ruleAddress;
+  const page = document.querySelector('#page');
   const pick = document.querySelector('#pick');
-  const picked = document.querySelector('#picked');
+  const reset = document.querySelector('#reset');
+  const list = document.querySelector('#rules');
+  const empty = document.querySelector('#empty');
+  const status = document.querySelector('#status');
+  const textForm = document.querySelector('#text-rule');
+  const textControls = textForm.querySelector('fieldset');
+  const textInput = document.querySelector('#rule-text');
+  const depthInput = document.querySelector('#rule-depth');
+  let currentPage;
+  let tabId;
+  let count = 0;
+  let busy = false;
+  let revision = 0;
 
-  const keyFor = host => 'ad-rule:' + host;
+  async function loadRules() {
+    const currentRevision = ++revision;
+    const stored = await storage.local.get(null);
+    if (currentRevision !== revision) return;
+    const entries = [];
 
-  async function loadRule() {
-    const key = keyFor(domain.value);
-    const values = await storage.local.get(key);
-    const rule = values[key];
-    selector.value = rule?.selector ?? '';
-    depth.value = rule?.depth ?? '';
-    const count = rule?.picked?.length ?? 0;
-    picked.textContent = count ? 'Сохранено правил выбора. ' + count : '';
-  }
-
-  async function run(operation, errorMessage) {
-    controls.disabled = true;
-    try {
-      await operation();
-    } catch (error) {
-      status.textContent = errorMessage;
-      console.error(error);
-    } finally {
-      controls.disabled = false;
-    }
-  }
-
-  pick.addEventListener('click', () => {
-    run(async () => {
-      const [tab] = await tabs.query({ active: true, currentWindow: true });
-      const id = crypto.randomUUID();
-      await storage.local.set({ 'mail-picker-active': id });
-      const response = await tabs.sendMessage(tab.id, { type: 'mail-picker-start', id });
-      if (!response?.ready) throw new Error('Вкладка не ответила.');
-      window.close();
-    }, 'Откройте или обновите вкладку Почты Mail и попробуйте снова.');
-  });
-
-  domain.addEventListener('change', () => {
-    status.textContent = '';
-    run(async () => {
-      selector.value = '';
-      depth.value = '';
-      await loadRule();
-    }, 'Ошибка чтения правила.');
-  });
-
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    const css = selector.value.trim();
-    const levels = depth.value === '' ? null : depth.valueAsNumber;
-
-    if (!css && levels === null) {
-      status.textContent = 'Укажите селектор или глубину.';
-      return;
-    }
-
-    if (css) {
-      try {
-        document.querySelector(css);
-      } catch {
-        status.textContent = 'Проверьте синтаксис селектора CSS.';
-        return;
+    for (const [key, value] of Object.entries(stored)) {
+      if (key.startsWith(addresses.pagePrefix)) {
+        const address = key.slice(addresses.pagePrefix.length);
+        for (const item of value) entries.push({ address, ...item });
+      } else if (key.startsWith(addresses.legacyPrefix)) {
+        const host = key.slice(addresses.legacyPrefix.length);
+        if (value.selector) entries.push({ address: host, selector: value.selector });
+        if (Number.isSafeInteger(value.depth)) entries.push({ address: host, depth: value.depth });
+        for (const item of value.picked ?? []) entries.push({ address: host + item.path, ...item });
       }
     }
 
-    if (levels !== null && (!Number.isSafeInteger(levels) || levels < 0)) {
-      status.textContent = 'Введите целое число от нуля.';
-      return;
-    }
+    list.replaceChildren(...entries.map(item => {
+      const line = document.createElement('li');
+      line.textContent = item.address;
+      if (typeof item.text === 'string') {
+        line.textContent = item.text + ', глубина ' + item.depth;
+        const scope = document.createElement('small');
+        scope.textContent = item.address;
+        line.append(scope);
+      }
+      line.title = item.selector || item.tags?.join(' > ') || 'Глубина ' + item.depth;
+      return line;
+    }));
+    count = entries.length;
+    empty.hidden = count > 0;
+    reset.disabled = busy || count === 0;
+  }
 
-    const host = domain.value;
+  async function run(operation) {
+    busy = true;
+    pick.disabled = reset.disabled = textControls.disabled = true;
+    status.textContent = '';
+    try {
+      await operation();
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      busy = false;
+      pick.disabled = textControls.disabled = !Number.isInteger(tabId);
+      reset.disabled = count === 0;
+    }
+  }
+
+  pick.addEventListener('click', () => run(async () => {
+    const result = await runtime.sendMessage({ type: 'start-picker', tabId });
+    if (!result?.ready) throw Error(result?.error || 'Выбор на этой странице недоступен.');
+    window.close();
+  }));
+
+  textForm.addEventListener('submit', event => {
+    event.preventDefault();
     run(async () => {
-      const key = keyFor(host);
-      const values = await storage.local.get(key);
-      await storage.local.set({ [key]: { ...values[key], selector: css, depth: levels } });
-      status.textContent = 'Правило сохранено для ' + host + '.';
-    }, 'Ошибка сохранения правила.');
+      const result = await runtime.sendMessage({
+        type: 'save-text-rule',
+        tabId,
+        page: currentPage,
+        text: textInput.value,
+        depth: depthInput.valueAsNumber
+      });
+      if (!result?.saved) throw Error(result?.error || 'Правило не сохранено.');
+      await loadRules();
+      status.textContent = 'Правило для текущей страницы сохранено.';
+    });
   });
 
-  reset.addEventListener('click', () => {
-    const host = domain.value;
-    run(async () => {
-      await storage.local.remove(keyFor(host));
-      selector.value = '';
-      depth.value = '';
-      picked.textContent = '';
-      status.textContent = 'Правила сброшены для ' + host + '.';
-    }, 'Ошибка сброса правила.');
+  reset.addEventListener('click', () => run(async () => {
+    const result = await runtime.sendMessage({ type: 'reset-rules' });
+    if (!result?.cleared) throw Error(result?.error || 'Ошибка сброса правил.');
+    await loadRules();
+    status.textContent = 'Все правила сброшены.';
+  }));
+
+  storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && Object.keys(changes).some(key => addresses.isRuleKey(key))) {
+      loadRules().catch(console.error);
+    }
   });
 
   run(async () => {
-    const values = await storage.local.get('mail-picker-host');
-    const host = values['mail-picker-host'];
-    if (host === 'e.mail.ru' || host === 'app.mail.ru') domain.value = host;
-    await loadRule();
-  }, 'Ошибка чтения правила.');
+    const [tab] = await tabs.query({ active: true, currentWindow: true });
+    currentPage = addresses.page(tab?.url);
+    page.textContent = currentPage || 'На этой странице выбор недоступен.';
+    if (currentPage) tabId = tab.id;
+    await loadRules();
+  });
 })();

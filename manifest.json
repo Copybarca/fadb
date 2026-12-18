@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Скрытие рекламы в Почте Mail",
-  "version": "1.2.0",
-  "description": "Правила скрытия рекламных карточек для каждого домена Почты Mail.",
+  "version": "1.5.0",
+  "description": "Скрытие выбранных блоков по адресу страницы.",
   "permissions": [
     "storage"
   ],
@@ -12,8 +12,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://app.mail.ru/*",
-        "https://e.mail.ru/*"
+        "http://*/*",
+        "https://*/*"
       ],
       "all_frames": true,
       "run_at": "document_idle",
@@ -21,10 +21,23 @@
         "content.css"
       ],
       "js": [
+        "rule-address.js",
+        "reprint-listener.js",
         "content.js",
         "selector-api.js",
         "picker.js"
       ]
     }
-  ]
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "scripts": [
+      "rule-address.js",
+      "background.js"
+    ],
+    "service_worker": "background.js"
+  }
 }

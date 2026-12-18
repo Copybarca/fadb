@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <title>Скрытие рекламы в Почте Mail</title>
+  <title>Скрытие блоков</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -10,51 +10,61 @@
     }
     body {
       box-sizing: border-box;
-      width: 310px;
+      width: 330px;
       margin: 0;
-      padding: 16px;
+      padding: 14px;
     }
-    h1 { margin: 0 0 12px; font-size: 17px; }
-    fieldset { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; }
-    label { display: grid; gap: 4px; }
-    input, select, button { font: inherit; padding: 5px 7px; }
-    .buttons { display: flex; gap: 8px; }
-    #pick { padding: 9px; font-weight: 600; }
-    details label { margin-top: 8px; }
-    details button { margin-top: 8px; }
-    #picked:empty { display: none; }
-    #status { margin: 10px 0 0; }
+    header, section { display: grid; gap: 8px; }
+    h1 { margin: 0; font-size: 17px; }
+    h2 { margin: 0; font-size: 14px; }
+    hr { margin: 14px 0; border: 0; border-top: 1px solid GrayText; }
+    button { font: inherit; padding: 7px 10px; text-align: left; }
+    #pick { font-weight: 600; }
+    #page, li { overflow-wrap: anywhere; }
+    #page, #status, #empty { margin: 0; }
+    #status { margin-top: 8px; }
     #status:empty { display: none; }
+    .rules-scroll { display: grid; gap: 10px; max-height: 330px; overflow-y: auto; }
+    form { margin: 0; }
+    fieldset { display: grid; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
+    .fields { display: grid; grid-template-columns: minmax(0, 1fr) 100px; gap: 8px; }
+    label { display: grid; gap: 4px; min-width: 0; font-size: 13px; }
+    input { box-sizing: border-box; min-width: 0; width: 100%; padding: 5px 7px; font: inherit; }
+    ol { margin: 0; padding-left: 24px; }
+    li + li { margin-top: 6px; }
+    li small { display: block; }
   </style>
 </head>
 <body>
-  <h1>Скрытие рекламы в Почте Mail</h1>
-  <form>
-    <fieldset disabled>
-      <button id="pick" type="button">Выбрать блок на странице</button>
-      <label>Домен
-        <select id="domain">
-          <option value="e.mail.ru">e.mail.ru</option>
-          <option value="app.mail.ru">app.mail.ru</option>
-        </select>
-      </label>
-      <output id="picked"></output>
-      <details>
-        <summary>Ручное правило</summary>
-        <label>Селектор CSS
-          <input id="selector" type="text" spellcheck="false">
-        </label>
-        <label>Глубина от надписи «Реклама»
-          <input id="depth" type="number" min="0" step="1" placeholder="Например, 10">
-        </label>
-        <button type="submit">Сохранить ручное правило</button>
-      </details>
-      <div class="buttons">
-        <button id="reset" type="button">Сбросить правила домена</button>
-      </div>
-    </fieldset>
-  </form>
+  <header>
+    <h1>Скрытие блоков</h1>
+    <p id="page"></p>
+    <button id="pick" type="button" disabled>Выбрать блок на странице</button>
+  </header>
+  <hr>
+  <section aria-labelledby="rules-title">
+    <div class="rules-scroll">
+      <form id="text-rule">
+        <fieldset disabled>
+          <div class="fields">
+            <label>Текст элемента
+              <input id="rule-text" type="text" placeholder="Например, add" required>
+            </label>
+            <label>Уровней вверх
+              <input id="rule-depth" type="number" min="0" step="1" value="0" required>
+            </label>
+          </div>
+          <button type="submit">Добавить правило по тексту</button>
+        </fieldset>
+      </form>
+      <h2 id="rules-title">Сохранённые правила</h2>
+      <p id="empty" hidden>Сохранённых правил нет.</p>
+      <ol id="rules"></ol>
+    </div>
+    <button id="reset" type="button" disabled>Сбросить все правила</button>
+  </section>
   <p id="status" role="status"></p>
+  <script src="rule-address.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

@@ -49,6 +49,7 @@
     const options = { capture: true, signal: controller.signal };
     const shield = document.createElement('div');
     shield.setAttribute('aria-hidden', 'true');
+    shield.setAttribute('data-personal-picker-ui', '');
     Object.assign(shield.style, {
       position: 'fixed',
       inset: '0',
@@ -61,6 +62,7 @@
     const outline = document.createElement('div');
     outline.className = 'personal-mail-picker-outline';
     outline.setAttribute('aria-hidden', 'true');
+    outline.setAttribute('data-personal-picker-ui', '');
     Object.assign(outline.style, {
       position: 'fixed',
       pointerEvents: 'none',
@@ -70,7 +72,8 @@
       zIndex: '2147483647',
       display: 'none'
     });
-    document.body.append(shield, outline);
+    // Слой выбора находится вне содержимого страницы, к которому применяются правила скрытия.
+    document.documentElement.append(shield, outline);
 
     let hovered;
     let target;
