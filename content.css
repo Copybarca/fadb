@@ -1,0 +1,18 @@
+[data-personal-mail-ad-hidden] {
+  display: none !important;
+}
+
+.personal-mail-picker-hint {
+  position: fixed !important;
+  z-index: 2147483647 !important;
+  pointer-events: none !important;
+  right: 12px !important;
+  bottom: 12px !important;
+  max-width: calc(100vw - 24px) !important;
+  box-sizing: border-box !important;
+  padding: 8px 12px !important;
+  border-radius: 6px !important;
+  background: #202737 !important;
+  color: #fff !important;
+  font: 14px/1.4 system-ui, sans-serif !important;
+}

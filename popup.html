@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Скрытие рекламы в Почте Mail</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font: 14px system-ui, sans-serif;
+    }
+    body {
+      box-sizing: border-box;
+      width: 310px;
+      margin: 0;
+      padding: 16px;
+    }
+    h1 { margin: 0 0 12px; font-size: 17px; }
+    fieldset { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; }
+    label { display: grid; gap: 4px; }
+    input, select, button { font: inherit; padding: 5px 7px; }
+    .buttons { display: flex; gap: 8px; }
+    #pick { padding: 9px; font-weight: 600; }
+    details label { margin-top: 8px; }
+    details button { margin-top: 8px; }
+    #picked:empty { display: none; }
+    #status { margin: 10px 0 0; }
+    #status:empty { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Скрытие рекламы в Почте Mail</h1>
+  <form>
+    <fieldset disabled>
+      <button id="pick" type="button">Выбрать блок на странице</button>
+      <label>Домен
+        <select id="domain">
+          <option value="e.mail.ru">e.mail.ru</option>
+          <option value="app.mail.ru">app.mail.ru</option>
+        </select>
+      </label>
+      <output id="picked"></output>
+      <details>
+        <summary>Ручное правило</summary>
+        <label>Селектор CSS
+          <input id="selector" type="text" spellcheck="false">
+        </label>
+        <label>Глубина от надписи «Реклама»
+          <input id="depth" type="number" min="0" step="1" placeholder="Например, 10">
+        </label>
+        <button type="submit">Сохранить ручное правило</button>
+      </details>
+      <div class="buttons">
+        <button id="reset" type="button">Сбросить правила домена</button>
+      </div>
+    </fieldset>
+  </form>
+  <p id="status" role="status"></p>
+  <script src="popup.js"></script>
+</body>
+</html>
